@@ -46,6 +46,7 @@ architecture Behavioral of dsp_nr_step is
     signal res_rdy_s    : std_logic:= '0';
     signal neg_rem_s    : boolean := false;
     signal dsp_rst_s    : std_logic:= '0';
+    signal start_rst_s  : std_logic:= '0';
 
 begin
 
@@ -62,7 +63,10 @@ begin
         pout_o      => pout_s,
         rdy_o       => res_rdy_s
     );
-    dsp_rst_s       <= rst_i or (ena_i and not ena_s);  -- clear everything in the begining of division
+    dsp_rst_s       <= rst_i or start_rst_s;
+    start_rst_s     <= (ena_i and not ena_s)       -- clear everything in the begining of division
+                        when (stat_s = 0) else
+                        '0';
     num_msb_s       <= num_s((num_s'length - 1) - div_ctr_s) when (div_ctr_s < wn) else '0';
     rem_s           <= signed(pout_s);
     add_sub_s       <= pos_den_s when (rem_s<0) else neg_den_s;

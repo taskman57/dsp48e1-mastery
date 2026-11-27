@@ -55,7 +55,7 @@ begin
                 div_ctr_s   <= 0;
             else
                 rdy_o       <= '0';
-                 case stat_s is
+                case stat_s is
                     when 0 =>
                         if ena_i = '1' and ena_s = '0' then     -- rising edge sensitive
                             quot_s      <= (others => '0');
