@@ -43,11 +43,13 @@ architecture rtl of bist is
     signal load_ena_s       : std_logic;
     signal num_vld_s        : std_logic;
     signal num_s            : std_logic_vector(63 downto 0);
+    signal num_reg_s        : std_logic_vector(wn-1 downto 0);
 
     ---- denumerator pseudo random generator
     signal den_seed_s       : std_logic_vector(63 downto 0);
     signal den_vld_s        : std_logic;
     signal den_s            : std_logic_vector(63 downto 0);
+    signal den_reg_s        : std_logic_vector(wd-1 downto 0);
 
     ---- divider signals
     signal div_ena_s        : std_logic;
@@ -194,8 +196,8 @@ begin
             clk_i   => dsp_clk_s,
             rst_i   => dsp_rst_s,
             ena_i   => div_ena_s,
-            num_i   => num_s(wn-1 downto 0),
-            den_i   => den_s(wd-1 downto 0),
+            num_i   => num_reg_s,
+            den_i   => den_reg_s,
             busy_o  => div_busy_s,
             rdy_o   => div_ordy_s,
             rem_o   => rem_s,
@@ -207,13 +209,25 @@ begin
     process(dsp_clk_s)
     begin
         if rising_edge(dsp_clk_s) then
+            num_reg_s   <= num_s(wn-1 downto 0);
+            den_reg_s   <= den_s(wd-1 downto 0);
+        end if;
+    end process;
+
+    pulse_extender_p: process(dsp_clk_s)
+        variable or_tmp_v   : std_logic:='0';
+    begin
+        if rising_edge(dsp_clk_s) then
             if dsp_rst_s = '1' then
                 div_rdy_s   <= (others => '0');
                 div_res_s   <= '0';
             else
                 div_rdy_s       <= div_rdy_s(div_rdy_s'left-1 downto 0) & div_ordy_s;
-                div_res_s       <= div_rdy_s(7) or div_rdy_s(6) or div_rdy_s(5) or div_rdy_s(4)
-                                or div_rdy_s(3) or div_rdy_s(2) or div_rdy_s(1) or div_rdy_s(0);
+                or_tmp_v        := '0';
+                for i in div_rdy_s'range loop
+                    or_tmp_v    := or_tmp_v or div_rdy_s(i);
+                end loop;
+                div_res_s       <= or_tmp_v;
             end if;
         end if;
     end process;
@@ -231,6 +245,7 @@ begin
                 bist_done_o     <= '0';
                 div_no_s        <= 0;
                 cont_div_s      <= '0';
+                div_done_s      <= '0';
             else
                 seed_ena_s      <= '0';
                 load_ena_s      <= '0';
@@ -238,6 +253,7 @@ begin
                 case bist_stat_s is
                     when load_seed      =>
                         if bist_trg_s then
+                            div_done_s  <= '0';
                             seed_ena_s  <= '1';
                             num_seed_s  <= x"0011223344556677";
                             den_seed_s  <= x"0515253545657585";
@@ -264,6 +280,7 @@ begin
                             else
                                 bist_done_o <= '1';
                                 cont_div_s  <= '0';
+                                div_done_s  <= '1';
                             end if;
                             bist_stat_s <= load_seed;
                         end if;
@@ -279,26 +296,31 @@ begin
                     else false;
 
 
-    process(sys_clk_s)
+    div_consumer_p: process(sys_clk_s)
     begin
         if rising_edge(sys_clk_s) then
             if sys_rst_s = '1' or bist_trg_s then
                 chk_sum_s   <= (others => '0');
                 bist_pass_o <= '0';
-            elsif div_res_s = '1' then
-                -- Rotate left by 1 bit and XOR all divider outputs into the signature
-                chk_sum_s   <= (chk_sum_s(chk_sum_s'left-1 downto 0) & chk_sum_s(chk_sum_s'left)) 
-                              xor quot_s 
-                              xor std_logic_vector(resize(unsigned(rem_s), chk_sum_s'length))
-                              xor (chk_sum_s'left downto 1 => '0') & err_s;                              
-            elsif cont_div_s = '0' and div_no_s /=0 then
-                if total_div_g = 100 and chk_sum_s = EXP_0100_RUN_C then
-                    bist_pass_o <= '1';
-                elsif total_div_g = 1000 and chk_sum_s = EXP_1000_RUN_C then
-                    bist_pass_o <= '1';
-                else
-                    bist_pass_o <= '0';
+                slow_done_s <= '0';
+            else
+                if div_res_s = '1' then
+                    -- Rotate left by 1 bit and XOR all divider outputs into the signature
+                    chk_sum_s   <= (chk_sum_s(chk_sum_s'left-1 downto 0) & chk_sum_s(chk_sum_s'left)) 
+                                  xor quot_s 
+                                  xor std_logic_vector(resize(unsigned(rem_s), chk_sum_s'length))
+                                  xor (chk_sum_s'left downto 1 => '0') & err_s;                              
+                -- elsif cont_div_s = '0' and div_no_s /=0 then
+                elsif slow_done_s = '1' then
+                    if total_div_g = 100 and chk_sum_s = EXP_0100_RUN_C then
+                        bist_pass_o <= '1';
+                    elsif total_div_g = 1000 and chk_sum_s = EXP_1000_RUN_C then
+                        bist_pass_o <= '1';
+                    else
+                        bist_pass_o <= '0';
+                    end if;
                 end if;
+                slow_done_s     <= div_done_s;
             end if;
         end if;
     end process;
