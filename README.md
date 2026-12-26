@@ -23,6 +23,7 @@ dsp48e1-mastery/
 │   ├── m_files/                   # Octave/MATLAB reference models & test scripts
 │   ├── rtl_src/                   # Fabric & DSP48E1 sequential divider RTL sources
 │   ├── rtl_sim/                   # Full, sweep & DSP step VHDL testbenches
+│   ├── scripts/                   # GHDL sweep script (run_ghdl_sim.bat) & Vivado report generator (report_generator.tcl)
 │   └── README.md                  # Detailed Module 02 hardware & verification specification
 └── LICENSE
 ```
@@ -40,9 +41,9 @@ dsp48e1-mastery/
 
 ### 2. Fixed-Point Divider & Pattern-Detect Rounding (`02_divider`)
 * **Fabric & DSP48E1 Sequential Dividers:** Includes parameterized restoring (`div_seq_restoring.vhd`) and non-restoring (`div_seq_nonrestoring.vhd`) dividers alongside DSP48E1-mapped architectures (`DSP_wrapper.vhd`, `dsp_nr_step.vhd`, `div_seq_dsp.vhd`) configured by numerator width (`wn`), divisor width (`wd`), and fractional bits (`frc`).
-* **Fabric vs. DSP Resource Comparison:** Captures Vivado resource utilization for both fabric and DSP48E1 non-restoring implementations (`wn=5, wd=3, frc=3`) under `02_divider/docs/`.
+* **200 MHz Timing Closure & Resource Trade-Off:** Registering `num_msb_s` in `dsp_nr_step` breaks the 4-LUT combinational path into `CARRYIN`, closing 200 MHz timing on `xc7z010` (`+0.159 ns` WNS) with ~18% fewer LUTs (419 vs. 511) than fabric at identical 1-cycle-per-bit throughput.
 * **Integrated Pattern-Detect Rounding:** Designed to fold pattern detection (`PATTERNDETECT` / `PATTERNBDETECT`) into the final rounding stage for fixed-point output handling without extra fabric comparator overhead.
-* **Multi-Stage & Parameter-Sweep Verification:** Includes `tb_div_seq_full.vhd` (6 verification stages across `DUT_G` targets), `tb_div_sweep.vhd` across `(wn, wd, frc)` configurations, and `tb_dsp_nr_step.vhd`, paired with reference scripts in `m_files/`.
+* **BIST, XPM CDC & Parameter-Sweep Verification:** Uses `xpm_cdc_pulse` for cross-domain handshaking and adds `total_div_g` / `div_by_0_g` generics for divide-by-zero injection. Verified across 18,648 GHDL + minimal UNISIM sweep tests (`tb_div_sweep.vhd`) and Vivado post-implementation functional BIST simulation, with automated report export via `scripts/report_generator.tcl`.
 
 ---
 
@@ -61,7 +62,7 @@ The FIR filter implementation progresses through four documented git commit mile
 
 * **Language:** VHDL, Octave / MATLAB
 * **Synthesis & Simulation:** AMD Xilinx Vivado / GHDL / ModelSim / Riviera-PRO
-* **Target Device:** Zynq-7000 FPGA Family (`xc7z020clg400-1`)
+* **Target Devices:** Zynq-7000 FPGA Family (`xc7z020clg400-1`, `xc7z010`)
 
 ---
 
