@@ -10,7 +10,8 @@ entity bist is
         wd              : integer := 46;
         frc             : integer := 5;
         total_div_g     : integer := 1000;
-        div_test_g      : integer := 1
+        div_test_g      : integer := 0;
+        div_by_0_g      : boolean := false   -- injects 0 divisor
     );
     Port (
         clk_i           : in std_logic;
@@ -62,11 +63,15 @@ architecture rtl of bist is
     signal chk_sum_s        : std_logic_vector(wn+frc-1 downto 0) := (others => '0');
     signal ext_s            : std_logic_vector(wn+frc-1-wd downto 0) := (others => '0');
 
-    signal div_ordy_s       : std_logic;
+    signal div_rdy_s       : std_logic;
     signal div_res_s        : std_logic;
+    signal err_res_s        : std_logic;
+    signal err_dly_s        : std_logic;
+    signal div_done_s       : std_logic;
     signal dsp_rst_dly_s    : std_logic_vector(1 downto 0);
     signal sys_rst_dly_s    : std_logic_vector(1 downto 0);
-    signal div_rdy_s        : std_logic_vector(7 downto 0);
+    signal div_lat_s        : std_logic_vector(3 downto 0);
+    signal err_lat_s        : std_logic_vector(3 downto 0);
 
     ---- expected checksum values are drived form behavioral simulation
     ---- where the chk_sum_s value was recorded in the end of runs: total_div_g = 100/1000
@@ -75,6 +80,28 @@ architecture rtl of bist is
     ----    frc = 5;
     constant EXP_0100_RUN_C : std_logic_vector(wn+frc-1 downto 0) := "100" & x"F96FFD3BF01D6B0";
     constant EXP_1000_RUN_C : std_logic_vector(wn+frc-1 downto 0) := "100" & x"08898D70516ECA0";
+
+    constant DV0_0100_RUN_C : std_logic_vector(wn+frc-1 downto 0) := "000" & x"612202E26391C0B";
+    constant DV0_1000_RUN_C : std_logic_vector(wn+frc-1 downto 0) := "011" & x"F7EFC342FF8A086";
+
+    function load_chk_comp(div0 : in boolean) return std_logic_vector is
+        variable ret : std_logic_vector(wn+frc-1 downto 0);
+    begin
+        if div_by_0_g then
+            if total_div_g = 100 then
+                ret := DV0_0100_RUN_C;
+            elsif total_div_g = 1000 then
+                ret := DV0_1000_RUN_C;
+            end if;
+        else
+            if total_div_g = 100 then
+                ret := EXP_0100_RUN_C;
+            elsif total_div_g = 1000 then
+                ret := EXP_1000_RUN_C;
+            end if;
+        end if;
+        return ret;
+    end load_chk_comp;
 
 begin
 
@@ -150,10 +177,10 @@ begin
             clk_i   => dsp_clk_s,
             rst_i   => dsp_rst_s,
             ena_i   => div_ena_s,
-            num_i   => num_s(wn-1 downto 0),
-            den_i   => den_s(wd-1 downto 0),
+            num_i   => num_reg_s,
+            den_i   => den_reg_s,
             busy_o  => div_busy_s,
-            rdy_o   => div_ordy_s,
+            rdy_o   => div_rdy_s,
             rem_o   => rem_s,
             quot_o  => quot_s,
             err_o   => err_s
@@ -173,10 +200,10 @@ begin
             clk_i   => dsp_clk_s,
             rst_i   => dsp_rst_s,
             ena_i   => div_ena_s,
-            num_i   => num_s(wn-1 downto 0),
-            den_i   => den_s(wd-1 downto 0),
+            num_i   => num_reg_s,
+            den_i   => den_reg_s,
             busy_o  => div_busy_s,
-            rdy_o   => div_ordy_s,
+            rdy_o   => div_rdy_s,
             rem_o   => rem_s,
             quot_o  => quot_s,
             err_o   => err_s
@@ -199,39 +226,34 @@ begin
             num_i   => num_reg_s,
             den_i   => den_reg_s,
             busy_o  => div_busy_s,
-            rdy_o   => div_ordy_s,
+            rdy_o   => div_rdy_s,
             rem_o   => rem_s,
             quot_o  => quot_s,
             err_o   => err_s
         );
     end generate;
 
-    process(dsp_clk_s)
+    low_to_fast_reg_p: process(dsp_clk_s)
     begin
         if rising_edge(dsp_clk_s) then
             num_reg_s   <= num_s(wn-1 downto 0);
-            den_reg_s   <= den_s(wd-1 downto 0);
-        end if;
-    end process;
-
-    pulse_extender_p: process(dsp_clk_s)
-        variable or_tmp_v   : std_logic:='0';
-    begin
-        if rising_edge(dsp_clk_s) then
-            if dsp_rst_s = '1' then
-                div_rdy_s   <= (others => '0');
-                div_res_s   <= '0';
+            if (div_no_s = 10 or div_no_s = 30) and div_by_0_g then     -- Calculate new checksum if changing these numbers!
+                den_reg_s   <= (others => '0');
             else
-                div_rdy_s       <= div_rdy_s(div_rdy_s'left-1 downto 0) & div_ordy_s;
-                or_tmp_v        := '0';
-                for i in div_rdy_s'range loop
-                    or_tmp_v    := or_tmp_v or div_rdy_s(i);
-                end loop;
-                div_res_s       <= or_tmp_v;
+                den_reg_s   <= den_s(wd-1 downto 0);
             end if;
         end if;
     end process;
 
+    div_res_extend_inst: entity work.xpm_pulse_wrapper
+    port map(
+        src_clk_i => dsp_clk_s,
+        src_rst_i => dsp_rst_s,
+        dst_clk_i => sys_clk_s,
+        dst_rst_i => sys_rst_s,
+        src_pls_i => div_rdy_s,
+        dst_pls_o => div_res_s
+    );
 
     div_ctrl_p: process(sys_clk_s)
     begin
@@ -242,7 +264,6 @@ begin
                 load_ena_s      <= '0';
                 bist_ena_s      <= '0';
                 div_ena_s       <= '0';
-                bist_done_o     <= '0';
                 div_no_s        <= 0;
                 cont_div_s      <= '0';
                 div_done_s      <= '0';
@@ -257,7 +278,6 @@ begin
                             seed_ena_s  <= '1';
                             num_seed_s  <= x"0011223344556677";
                             den_seed_s  <= x"0515253545657585";
-                            bist_done_o <= '0';
                             bist_stat_s <= ena_gen;
                             div_no_s    <= 0;
                         elsif cont_div_s = '1' then
@@ -278,7 +298,6 @@ begin
                                 div_no_s    <= div_no_s + 1;
                                 cont_div_s  <= '1';
                             else
-                                bist_done_o <= '1';
                                 cont_div_s  <= '0';
                                 div_done_s  <= '1';
                             end if;
@@ -302,25 +321,28 @@ begin
             if sys_rst_s = '1' or bist_trg_s then
                 chk_sum_s   <= (others => '0');
                 bist_pass_o <= '0';
-                slow_done_s <= '0';
+                bist_done_o <= '0';
+                err_dly_s   <= '0';
+                err_res_s   <= '0';
             else
-                if div_res_s = '1' then
+                err_dly_s   <= err_s;
+                err_res_s   <= err_dly_s;
+                if bist_trg_s then
+                    bist_done_o <= '0';
+                elsif div_res_s = '1' then
                     -- Rotate left by 1 bit and XOR all divider outputs into the signature
                     chk_sum_s   <= (chk_sum_s(chk_sum_s'left-1 downto 0) & chk_sum_s(chk_sum_s'left)) 
                                   xor quot_s 
                                   xor std_logic_vector(resize(unsigned(rem_s), chk_sum_s'length))
-                                  xor (chk_sum_s'left downto 1 => '0') & err_s;                              
-                -- elsif cont_div_s = '0' and div_no_s /=0 then
-                elsif slow_done_s = '1' then
-                    if total_div_g = 100 and chk_sum_s = EXP_0100_RUN_C then
-                        bist_pass_o <= '1';
-                    elsif total_div_g = 1000 and chk_sum_s = EXP_1000_RUN_C then
+                                  xor (chk_sum_s'left downto 1 => '0') & err_res_s;                              
+                elsif div_done_s = '1' then
+                    bist_done_o <= '1';
+                    if chk_sum_s = load_chk_comp(div_by_0_g) then
                         bist_pass_o <= '1';
                     else
                         bist_pass_o <= '0';
                     end if;
                 end if;
-                slow_done_s     <= div_done_s;
             end if;
         end if;
     end process;

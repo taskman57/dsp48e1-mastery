@@ -67,7 +67,31 @@ begin
     start_rst_s     <= (ena_i and not ena_s)       -- clear everything in the begining of division
                         when (stat_s = 0) else
                         '0';
-    num_msb_s       <= num_s((num_s'length - 1) - div_ctr_s) when (div_ctr_s < wn) else '0';
+    -- num_msb_s       <= num_s((num_s'length - 1) - div_ctr_s) when (div_ctr_s < wn) else '0';
+    num_msb_reg_p: process(clk_i)
+    begin
+        if rising_edge(clk_i) then
+            if rst_i = '1' then
+                num_msb_s <= '0';
+            elsif stat_s = 0 then
+                if ena_i = '1' and ena_s = '0' and unsigned(den_i) /= 0 then
+                    -- First iteration (div_ctr_s will be 0 in state 1) uses MSB of incoming num_i
+                    num_msb_s <= num_i(wn - 1);
+                else
+                    num_msb_s <= '0';
+                end if;
+            elsif stat_s = 1 then
+                -- Next iteration's index will be div_ctr_s + 1
+                if (div_ctr_s + 1) < wn then
+                    num_msb_s <= num_s((wn - 1) - (div_ctr_s + 1));
+                else
+                    num_msb_s <= '0';
+                end if;
+            else
+                num_msb_s <= '0';
+            end if;
+        end if;
+    end process;
     rem_s           <= signed(pout_s);
     add_sub_s       <= pos_den_s when (rem_s<0) else neg_den_s;
     dsp_mod_s       <= (dsp_mode_c and "1111100")       -- P + C
