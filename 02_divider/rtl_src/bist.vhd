@@ -10,8 +10,8 @@ entity bist is
         wd              : integer := 46;
         frc             : integer := 5;
         total_div_g     : integer := 1000;
-        div_test_g      : integer := 0;
-        div_by_0_g      : boolean := false   -- injects 0 divisor
+        div_test_g      : integer := 1;
+        div_by_0_g      : boolean := false   -- injects 0 value divisor
     );
     Port (
         clk_i           : in std_logic;
