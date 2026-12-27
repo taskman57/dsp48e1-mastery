@@ -59,12 +59,12 @@ begin
                 bist_ena_i  <= '0';
                 ctr_v       := 0;
             else
-                bist_ena_i  <= '0';
+                bist_ena_i  <= '0' after 1 ns;          -- compensate MMCM and clock path delay for PAR timing simulation
                 if ctr_v < 6 then
                     ctr_v       := ctr_v + 1;
                 elsif ctr_v = 6 then
                     ctr_v       := ctr_v + 1;
-                    bist_ena_i  <= '1';
+                    bist_ena_i  <= '1' after 1 ns;      -- compensate MMCM and clock path delay for PAR timing simulation
                 end if;
             end if;
         end if;
