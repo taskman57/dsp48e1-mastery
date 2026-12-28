@@ -6,12 +6,12 @@ use work.divider_pkg.all;
     ----    Built-in self test used to test dividers in the FPGA for Fmax calculations
 entity bist is
     generic(
-        wn              : integer := 58;
-        wd              : integer := 46;
-        frc             : integer := 5;
+        wn              : integer := 32;--58
+        wd              : integer := 26;--46
+        frc             : integer := 3;--5
         total_div_g     : integer := 1000;
         div_test_g      : integer := 1;
-        div_by_0_g      : boolean := false   -- injects 0 value divisor
+        div_by_0_g      : boolean := true   -- injects 0 value divisor
     );
     Port (
         clk_i           : in std_logic;
@@ -70,34 +70,46 @@ architecture rtl of bist is
     signal div_done_s       : std_logic;
     signal dsp_rst_dly_s    : std_logic_vector(1 downto 0);
     signal sys_rst_dly_s    : std_logic_vector(1 downto 0);
-    signal div_lat_s        : std_logic_vector(3 downto 0);
-    signal err_lat_s        : std_logic_vector(3 downto 0);
 
-    ---- expected checksum values are drived form behavioral simulation
-    ---- where the chk_sum_s value was recorded in the end of runs: total_div_g = 100/1000
-    ----    wn = 58;
-    ----    wd = 46;
-    ----    frc = 5;
-    constant EXP_0100_RUN_C : std_logic_vector(wn+frc-1 downto 0) := "100" & x"F96FFD3BF01D6B0";
-    constant EXP_1000_RUN_C : std_logic_vector(wn+frc-1 downto 0) := "100" & x"08898D70516ECA0";
-
-    constant DV0_0100_RUN_C : std_logic_vector(wn+frc-1 downto 0) := "000" & x"612202E26391C0B";
-    constant DV0_1000_RUN_C : std_logic_vector(wn+frc-1 downto 0) := "011" & x"F7EFC342FF8A086";
 
     function load_chk_comp(div0 : in boolean) return std_logic_vector is
+        variable chk_run_0100_v : std_logic_vector(wn+frc-1 downto 0);
+        variable chk_run_1000_v : std_logic_vector(wn+frc-1 downto 0);
+        variable dv0_run_0100_v : std_logic_vector(wn+frc-1 downto 0);
+        variable dv0_run_1000_v : std_logic_vector(wn+frc-1 downto 0);
         variable ret : std_logic_vector(wn+frc-1 downto 0);
     begin
+
+        -- All values obtained from behavioral simulation
+        if wn = 58 and wd = 46 and frc = 5 then
+            chk_run_0100_v := "100" & x"F96FFD3BF01D6B0";
+            chk_run_1000_v := "100" & x"08898D70516ECA0";
+            dv0_run_0100_v := "000" & x"612202E26391C0B";
+            dv0_run_1000_v := "011" & x"F7EFC342FF8A086";
+        elsif wn = 32 and wd = 26 and frc = 3 then
+            chk_run_0100_v := "101" & x"1D839733";
+            chk_run_1000_v := "010" & x"90E1CE43";
+            dv0_run_0100_v := "101" & x"34240D1E";
+            dv0_run_1000_v := "110" & x"CAEBA7A5";
+        else                                        -- unspecified divider, must run behavioral simulation to obtain right values here!
+            chk_run_0100_v := std_logic_vector(to_unsigned(0, wn+frc));
+            chk_run_1000_v := std_logic_vector(to_unsigned(0, wn+frc));
+            dv0_run_0100_v := std_logic_vector(to_unsigned(0, wn+frc));
+            dv0_run_1000_v := std_logic_vector(to_unsigned(0, wn+frc));
+        end if;
+
         if div_by_0_g then
+            
             if total_div_g = 100 then
-                ret := DV0_0100_RUN_C;
+                ret := dv0_run_0100_v;
             elsif total_div_g = 1000 then
-                ret := DV0_1000_RUN_C;
+                ret := dv0_run_1000_v;
             end if;
         else
             if total_div_g = 100 then
-                ret := EXP_0100_RUN_C;
+                ret := chk_run_0100_v;
             elsif total_div_g = 1000 then
-                ret := EXP_1000_RUN_C;
+                ret := chk_run_1000_v;
             end if;
         end if;
         return ret;
