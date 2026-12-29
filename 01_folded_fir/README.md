@@ -11,13 +11,10 @@ The top-level entity (`range_detector`) processes 16-bit ADC amplitude samples a
 The FIR processing core utilizes a **5x time-division folding architecture**, executing a full **50-tap filter using 5 DSP48E1 slices** running at 250 MHz (5 cycles per input sample).
 
 ```text
-                                 +-------------------------------------------------------+
-                                 | DSP Clock Domain (250 MHz)                            |
-                                 |                                                       |
-[Differential Clock] ---> [clk_dsp] ---> dsp_clk_s                                       |
-                                 |          |                                            |
-[ADC Sample Stream]  ---> [adc_fifo] ------> [fir_impl (5 DSPs, 5x Folded)] ---> [Threshold Det] ---> [xpm_cdc_single] ---> [Level Outputs]
-(System Clock)              (CDC)           (DSP48E1 Cascades)                                        (CDC)
+[Diff Clock] ──▶ [clk_dsp] ──▶ dsp_clk_s (250 MHz) ──┐
+                                                      ▼
+[ADC Stream] ──▶ [adc_fifo] ──▶ [fir_impl] ──▶ [Threshold] ──▶ [xpm_cdc_single] ──▶ [Level Out]
+ (Sys Clk)         (CDC)       (5x Folded DSP)                  (CDC)
 ```
 
 ---

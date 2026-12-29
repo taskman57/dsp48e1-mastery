@@ -1,6 +1,6 @@
-# Module 02: Fixed-Point Divider & Pattern-Detect Rounding
+# Module 02: Fixed-Point Sequential Divider
 
-Algorithm reference models, fabric and DSP48E1 sequential fixed-point divider RTL, multi-configuration and step-level testbenches, GHDL + minimal UNISIM simulation flow, BIST hardware verification harness, automated report generation script, and final-stage pattern-detection rounding integration.
+Algorithm reference models, fabric and DSP48E1 sequential fixed-point divider RTL, multi-configuration and step-level testbenches, GHDL + minimal UNISIM simulation flow, and BIST hardware verification harness.
 
 ---
 
@@ -14,32 +14,30 @@ This module implements fixed-point sequential division across configurable bit w
 Key RTL components in `rtl_src/`:
 * **Restoring Divider (`div_seq_restoring.vhd`):** Shifts `rem_v` with the next numerator bit (or `'0'` for fractional steps), subtracts `den_s` when `rem_v >= den_s` (shifting `'1'` into `quot_s`), or shifts `'0'` into `quot_s` otherwise.
 * **Non-Restoring Divider (`div_seq_nonrestoring.vhd`):** Uses signed `rem_v` and `den_s` (`wd+1 downto 0`), dynamically subtracting `den_s` when `rem_v >= 0` or adding `den_s` when `rem_v < 0`, shifting `'0'` or `'1'` into `quot_s` based on the resulting sign, and performing a final remainder sign adjustment (`rem_v + den_s` when `rem_v < 0`) upon completion.
-* **DSP48E1 Non-Restoring Step & Wrapper (`DSP_wrapper.vhd`, `dsp_nr_step.vhd`, `divider_pkg.vhd`, `div_seq_dsp.vhd`):** Maps non-restoring shift/add/subtract operations onto a `DSP48E1` primitive (`PREG = 1`, 48-bit `P`/`C` datapath supporting `wd <= 46`) with final-stage sign correction when the final remainder is negative. `num_msb_s` is registered inside `dsp_nr_step` to break the 4-LUT combinational path feeding the `CARRYIN` pin and close timing at 200 MHz while preserving 1-cycle-per-bit throughput.
+* **DSP48E1 Non-Restoring Step & Wrapper (`DSP_wrapper.vhd`, `dsp_nr_step.vhd`, `divider_pkg.vhd`, `div_seq_dsp.vhd`):** Maps non-restoring shift/add/subtract operations onto a `DSP48E1` primitive (`PREG = 1`, 48-bit `P`/`C` datapath supporting `wd <= 46`) with final-stage sign correction when the final remainder is negative. `num_msb_s` is registered inside `dsp_nr_step` to break the 4-LUT combinational path feeding the `CARRYIN` pin and close timing while preserving 1-cycle-per-bit throughput.
 * **BIST Verification Harness (`bist.vhd` & `xpm_pulse_wrapper`):** Uses `xpm_cdc_pulse` (replacing the earlier custom pulse extender) for clean cross-domain handshaking between `dsp_clk_s` and `sys_clk_s`, along with `total_div_g` and `div_by_0_g` generics and helper functions for deterministic divide-by-zero injection.
-
-In the broader module roadmap, **pattern detection** (`PATTERNDETECT` / `PATTERNBDETECT`) is being integrated into the final rounding stage for fixed-point division outputs.
 
 ```text
 [num_i (wn)] ──┐
-               ├──▶ [Divider Core: Restoring / Non-Restoring / DSP48E1] ──▶ [Final Rounding / Pattern Detect] ──▶ [quot_o (wn+frc), rem_o (wd), rdy_o, err_o]
-[den_i (wd)] ──┘                                                                  (Fixed-Point Rounding)
+               ├──▶ [Divider Core: Restoring / Non-Restoring / DSP48E1] ──▶ [quot_o (wn+frc), rem_o (wd), rdy_o, err_o]
+[den_i (wd)] ──┘
 ```
 
 ---
 
-## Resource Utilization & 200 MHz Timing Closure (`xc7z010`)
+## Resource Utilization & 250 MHz Timing Closure (`xc7z010`)
 
-Post-implementation benchmark results running the full BIST harness (`total_div_g = 1000`, `div_by_0_g = true`, 200 MHz target clock on `xc7z010`):
+Post-implementation benchmark results running the full BIST harness (`total_div_g = 1000`, `div_by_0_g = true`, 250 MHz target clock on `xc7z010`):
 
-| Metric | Fabric (`div_seq_nonrestoring`) | DSP (`dsp_nr_step`, registered `num_msb_s`) | Delta (DSP vs. Fabric) |
+| Metric | Fabric (`div_seq_nonrestoring`) | DSP (`dsp_nr_step`) | Delta (DSP vs. Fabric) |
 | :--- | :---: | :---: | :---: |
-| **WNS (200 MHz)** | +0.203 ns | +0.159 ns | -0.044 ns (essentially tied) |
-| **LUTs** | 511 (2.90%) | 419 (2.38%) | -92 LUTs (-18.0%) |
-| **FFs** | 795 (2.26%) | 843 (2.39%) | +48 FFs (+6.0%) |
-| **DSP48E1** | 0 | 1 (1.25%) | +1 DSP |
+| **WNS (250 MHz)** | -0.319 ns | +0.166 ns | +0.485 ns (closes timing) |
+| **LUTs** | 362 | 267 | -95 LUTs (-26.2%) |
+| **FFs** | 336 | 384 | +48 FFs (+14.3%) |
+| **DSP48E1** | 0 | 1 | +1 DSP |
 | **Throughput** | 1 cycle / bit | 1 cycle / bit | Tied |
 
-* **Architectural Takeaway:** Registering `num_msb_s` resolved the `CARRYIN` critical path, bringing `dsp_nr_step` to `+0.159 ns` WNS at 200 MHz. With both implementations comfortably in positive slack (only 44 ps apart, well within routing noise), `dsp_nr_step` is the preferred architecture on `xc7z010`—trading 1 `DSP48E1` slice and 48 FFs for 18% fewer LUTs at identical 1-cycle-per-bit cadence. *(Fabric remains the fallback if DSP slices are fully allocated to higher-priority datapaths such as folded FIR/matched filters.)*
+* **Architectural Takeaway:** At 250 MHz on `xc7z010`, `dsp_nr_step` closes setup timing (`+0.166 ns` WNS) while the fabric `div_seq_nonrestoring` implementation misses (`-0.319 ns` WNS). The DSP variant saves **26.2% LUTs** (95 LUTs) at the cost of **+14.3% FFs** (48 FFs) and **1 DSP48E1 slice**; conversely, fabric avoids the 1 DSP slice and uses **12.5% fewer FFs** (48 FFs).
 
 ### Previous Baseline Snapshots (`wn = 5, wd = 3, frc = 3`)
 
@@ -66,7 +64,7 @@ Post-implementation benchmark results running the full BIST harness (`total_div_
 │   ├── div_seq_dsp.vhd                      # DSP-based sequential divider RTL
 │   ├── div_seq_nonrestoring.vhd             # Parameterized sequential non-restoring divider
 │   ├── div_seq_restoring.vhd                # Parameterized sequential restoring divider
-│   ├── divider_pkg.vhd                      # DSP48E1 control constants, rounding & helper functions
+│   ├── divider_pkg.vhd                      # DSP48E1 control constants & helper functions
 │   ├── dsp_nr_step.vhd                      # DSP48E1-based sequential non-restoring divider
 │   └── DSP_wrapper.vhd                      # Xilinx DSP48E1 primitive wrapper
 ├── rtl_sim/
@@ -97,12 +95,6 @@ Runs `tb_div_seq_full` across all 18 `(wn, wd, frc)` configurations in `CFGS_C` 
 
 ### 3. DSP Non-Restoring Step Testbench (`rtl_sim/tb_dsp_nr_step.vhd`)
 Exercises `dsp_nr_step` across directed `(dividend, divisor)` stimulus vectors and monitors `quot_o`, `rem_o`, `busy_o`, `rdy_o`, and `err_o`.
-
-### 4. Vivado Post-Implementation Verification Note (UG900)
-Per AMD/Xilinx **UG900 (*Vivado Design Suite User Guide: Logic Simulation*)**, post-synthesis and post-implementation **timing simulations** (SDF back-annotation) are supported for **Verilog only**—there is no support for VHDL timing simulation. Accordingly, sign-off for this module combines:
-1. **GHDL + minimal UNISIM** bit-exact sweeps (`18,648` tests).
-2. **Vivado Post-Implementation Functional simulation** (UNISIM netlist without SDF) confirming `bist_done_o` and `bist_pass_o` with `total_div_g = 1000` and `div_by_0_g = true`.
-3. **Vivado Static Timing Analysis (STA)** confirming positive WNS/WHS at 200 MHz (automated via `scripts/report_generator.tcl`).
 
 ---
 
@@ -137,10 +129,3 @@ ghdl -e --std=08 -frelaxed -fsynopsys -Wno-hide -Pghdl_unisim tb_div_sweep
 ghdl -r --std=08 -frelaxed -fsynopsys -Pghdl_unisim tb_div_sweep --ieee-asserts=disable --wave=dsp_nr_sweep.ghw --stop-time=30000us
 ```
 *(Use `--ieee-asserts=disable` to suppress `@0ms` startup metavalue warnings, and open `dsp_nr_sweep.ghw` in GTKWave to inspect waveforms.)*
-
----
-
-## Roadmap & Active Development
-
-* **Final-Stage Pattern Detection & Rounding:** Integrate `PATTERNDETECT` / `PATTERNBDETECT` into the final rounding stage of the fixed-point divider pipeline.
-* **Article & Hardware Publication:** Document the `CARRYIN` staging fix, XPM CDC migration, and 200 MHz `xc7z010` benchmark trade-offs alongside `div_seq_dsp.vhd`.
