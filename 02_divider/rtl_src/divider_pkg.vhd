@@ -14,7 +14,7 @@ package divider_pkg is
     constant dsp_mode_c : std_logic_vector(6 downto 0) := Z_MUX_C & Y_MUX_C & X_MUX_C;
 
     -- This function rounds fix-point numbers to even(convergent rounding)
-    -- function conv_round(a: in std_logic_vector; frc_len: in integer) return std_logic_vector;
+    function conv_round(a: in std_logic_vector; frc_len: in integer) return std_logic_vector;
     function to_hex(slv : std_logic_vector) return string;
 
 end package divider_pkg;
