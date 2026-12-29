@@ -103,6 +103,7 @@ begin
 
     process(clk_i)
         variable rem_v      : signed(DSP_POUT_LEN_C-1 downto 0):=(others => '0');
+        variable pos_den_v  : signed(DSP_CINP_LEN_C-1 downto 0):=(others => '0');
     begin
         if rising_edge(clk_i) then
             if rst_i = '1' then
@@ -115,6 +116,7 @@ begin
                 err_o       <= '0';
                 num_s       <= (others => '0');
                 pos_den_s   <= (others => '0');
+                neg_den_s   <= (others => '0');
                 rem_v       := (others => '0');
                 quot_s      <= (others => '0');
                 stat_s      <= 0;
@@ -133,8 +135,9 @@ begin
                                 err_o       <= '1';
                             else
                                 num_s       <= num_i;
-                                pos_den_s   <= resize(signed('0' & den_i), DSP_CINP_LEN_C);
-                                neg_den_s   <= resize(signed(unsigned(not ('0' & den_i)) + 1), DSP_CINP_LEN_C);
+                                pos_den_v   := resize(signed('0' & den_i), DSP_CINP_LEN_C);
+                                pos_den_s   <= pos_den_v;
+                                neg_den_s   <= -signed('0' & std_logic_vector(pos_den_v(pos_den_s'length-2 downto 0)));
                                 div_ctr_s   <= 0;
                                 stat_s      <= 1;
                                 err_o       <= '0';

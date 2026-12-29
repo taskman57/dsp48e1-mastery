@@ -32,15 +32,17 @@ architecture sim of tb_dsp_nr_step is
         dividend : std_logic_vector(wn-1 downto 0);
         divisor  : std_logic_vector(wd-1 downto 0);
     end record;
-    type test_vector_array_t is array(0 to 5) of simple_test_vector_t;
+    type test_vector_array_t is array(0 to 7) of simple_test_vector_t;
     signal refmodel_vectors : test_vector_array_t :=
     (
-        ("01000", "100"),-- (08,4)
+        ("01000", "101"),-- (08,5)
         ("01011", "101"),-- (11,5)
         ("00001", "001"),-- (01,1)
         ("01010", "011"),-- (10,3)
         ("00001", "100"),-- (10,4)
-        ("11111", "111") -- (31,7)
+        ("11111", "111"),-- (31,7)
+        ("10000", "110"),-- (16,6)
+        ("11001", "011") -- (25,3)
     );
 
     constant CLK_PERIOD_C   : time    := 10 ns;

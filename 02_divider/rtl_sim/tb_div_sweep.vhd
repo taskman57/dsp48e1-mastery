@@ -25,7 +25,7 @@ end entity;
 
 architecture sim of tb_div_sweep is
 
-    constant DUT_G      : integer := 2;     -- module number under test in full testbench
+    constant DUT_G      : integer := 1;     -- module number under test in full testbench
     type cfg_t is record
         wn  : integer;
         wd  : integer;
