@@ -6,9 +6,9 @@ use work.divider_pkg.all;
     ----    Built-in self test used to test dividers in the FPGA for Fmax calculations
 entity bist is
     generic(
-        wn              : integer := 32;--58
-        wd              : integer := 26;--46
-        frc             : integer := 3;--5
+        wn              : integer := 58;
+        wd              : integer := 46;
+        frc             : integer := 5;
         total_div_g     : integer := 1000;
         div_test_g      : integer := 1;
         div_by_0_g      : boolean := true   -- injects 0 value divisor
@@ -61,7 +61,6 @@ architecture rtl of bist is
     signal err_s            : std_logic;
 
     signal chk_sum_s        : std_logic_vector(wn+frc-1 downto 0) := (others => '0');
-    signal ext_s            : std_logic_vector(wn+frc-1-wd downto 0) := (others => '0');
 
     signal div_rdy_s       : std_logic;
     signal div_res_s        : std_logic;
@@ -279,6 +278,8 @@ begin
                 div_no_s        <= 0;
                 cont_div_s      <= '0';
                 div_done_s      <= '0';
+                num_seed_s      <= (others => '0');
+                den_seed_s      <= (others => '0');
             else
                 seed_ena_s      <= '0';
                 load_ena_s      <= '0';

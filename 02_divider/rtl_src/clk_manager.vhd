@@ -27,7 +27,7 @@ begin
         CLKFBOUT_MULT_F     => 20.0,            -- Multiply value for all CLKOUT (2.000-64.000).
         CLKIN1_PERIOD       => 20.0,            -- Input clock period in ns to ps resolution (i.e. 33.333 is 30 MHz).
         -- CLKOUT0_DIVIDE - CLKOUT6_DIVIDE: Divide amount for each CLKOUT (1-128)
-        CLKOUT0_DIVIDE_F    => 5.0,             -- Divide amount for CLKOUT0 (1.000-128.000).
+        CLKOUT0_DIVIDE_F    => 4.5,             -- Divide amount for CLKOUT0 (1.000-128.000).
         CLKOUT1_DIVIDE      => 20
     )
     port map (
