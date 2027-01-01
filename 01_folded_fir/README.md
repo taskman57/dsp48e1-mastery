@@ -50,8 +50,6 @@ The FIR processing core utilizes a **5x time-division folding architecture**, ex
 | **BUFG** | 3 | 32 | 9.38% |
 | **MMCM** | 1 | 2 | 50.00% |
 
-The screenshot below is from the earlier `xc7z020clg400-1` build with a differential clock input.
-
 ![Final Resource Usage](docs/Final_resource_usage.png)
 
 ---
