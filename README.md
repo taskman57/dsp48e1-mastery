@@ -16,7 +16,7 @@ dsp48e1-mastery/
 │   ├── hdl/                       # VHDL RTL sources (dsp_pkg, dsp_wrapper, fir_impl, range_detector)
 │   ├── ipcores/                   # AMD/Xilinx IP core XCI definitions (clk_dsp, adc_fifo)
 │   ├── sim/                       # Testbenches, golden ref vectors & verification scripts
-│   ├── scripts/                   # Automated build & setup scripts (fir_script.tcl, runme.bat)
+│   ├── scripts/                   # Project, synthesis, implementation & bitstream build (fir_script.tcl, runme.bat)
 │   └── README.md                  # Detailed Module 01 hardware specification
 ├── 02_divider/                    # Fixed-point sequential dividers & sweep verification
 │   ├── docs/                      # Resource utilization snapshots & design notes
@@ -35,7 +35,8 @@ dsp48e1-mastery/
 ### 1. Range Detector & Folded Symmetric FIR Engine (`01_folded_fir`)
 * **Dual Clock Domain Processing:** Converts input ADC sampling rates to a high-speed 250 MHz DSP processing clock via an asynchronous CDC FIFO (`adc_fifo`).
 * **5x Time-Division Folding:** Executes a 50-tap symmetric FIR filter using 5 DSP48E1 slices running at 250 MHz (5 cycles per input sample).
-* **Timing Closure:** Achieves clean setup timing closure with zero timing violations on Zynq-7000 (`xc7z020clg400-1`) silicon.
+* **Timing Closure:** Closes timing on Zynq-7000 (`xc7z010clg400-1`) with zero violations (`+0.144 ns` WNS, `+0.105 ns` WHS), clocked from a single-ended 50 MHz input into the `clk_dsp` MMCM.
+* **Scripted Build:** `scripts/fir_script.tcl` creates the Vivado project and runs synthesis, implementation and bitstream generation with default strategies, then exports timing and utilization reports and stops with an error if timing is not met.
 * **Golden Reference Verification:** Validates RTL simulation outputs against `rtl_golden_ref_vector.vhd`.
 * **Robust CDC & Reset Synchronization:** Incorporates `xpm_cdc_async_rst` for reset deassertion and `xpm_cdc_single` for output level classification flags.
 
@@ -50,7 +51,7 @@ dsp48e1-mastery/
 
 * **Language:** VHDL, Octave / MATLAB
 * **Synthesis & Simulation:** AMD Xilinx Vivado / GHDL / ModelSim / Riviera-PRO
-* **Target Devices:** Zynq-7000 FPGA Family (`xc7z020clg400-1`, `xc7z010`)
+* **Target Device:** Zynq-7000 FPGA Family (`xc7z010clg400-1`)
 
 ---
 

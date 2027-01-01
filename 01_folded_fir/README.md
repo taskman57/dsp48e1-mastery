@@ -11,8 +11,8 @@ The top-level entity (`range_detector`) processes 16-bit ADC amplitude samples a
 The FIR processing core utilizes a **5x time-division folding architecture**, executing a full **50-tap filter using 5 DSP48E1 slices** running at 250 MHz (5 cycles per input sample).
 
 ```text
-[Diff Clock] ──▶ [clk_dsp] ──▶ dsp_clk_s (250 MHz) ──┐
-                                                      ▼
+[clk_i 50 MHz] ──▶ [clk_dsp] ──▶ dsp_clk_s (250 MHz) ─┐
+ (single-ended)                                       ▼
 [ADC Stream] ──▶ [adc_fifo] ──▶ [fir_impl] ──▶ [Threshold] ──▶ [xpm_cdc_single] ──▶ [Level Out]
  (Sys Clk)         (CDC)       (5x Folded DSP)                  (CDC)
 ```
@@ -26,27 +26,31 @@ The FIR processing core utilizes a **5x time-division folding architecture**, ex
 | Parameter / Module | Setting / Value | Description |
 | :--- | :--- | :--- |
 | **Top-Level Entity** | `range_detector` | Top integration wrapper with CDC and threshold detection |
-| **Testbench Top** | `tb_range_detector` | Differential clocking and noisy stimulus generator |
+| **Testbench Top** | `tb_range_detector` | Single-ended 50 MHz clock and noisy stimulus generator |
+| **Target Device** | `xc7z010clg400-1` | AMD/Xilinx Zynq-7000 |
+| **Input Clock** | 50 MHz, single-ended | `clk_i` on pin U18 (LVCMOS18) into the `clk_dsp` MMCM |
 | **Target Primitive** | `DSP48E1` | AMD/Xilinx 7-Series DSP Slices |
 | **Filter Length** | 50 Taps | 25 symmetric pairs processed across 5 folded DSP slices |
 | **Clock Frequency** | 250 MHz | DSP domain operational frequency |
-| **Timing Closure** | Passed | Clean timing closure (Zero WNS/WHS violations) |
+| **Timing Closure** | Passed | WNS `+0.144 ns`, WHS `+0.105 ns`, all constraints met |
 | **Clock IP Core** | `clk_dsp` (`.xci`) | Generates high-speed 250 MHz DSP processing clock |
 | **FIFO IP Core** | `adc_fifo` (`.xci`) | Dual-clock asynchronous FIFO for clock domain crossing |
 | **Verification Package** | `rtl_golden_ref_vector.vhd` | Simulation vectors for output validation |
 
-### Post-Implementation Resource Utilization (`xc7z020clg400-1`)
+### Post-Implementation Resource Utilization (`xc7z010clg400-1`)
 
 | Resource | Utilization | Available | Utilization % |
 | :--- | :--- | :--- | :--- |
-| **LUT** | 414 | 53,200 | 0.78% |
-| **LUTRAM** | 33 | 17,400 | 0.19% |
-| **FF** | 924 | 106,400 | 0.87% |
-| **BRAM** | 0.50 | 140 | 0.36% |
-| **DSP** | **5** | **220** | **2.27%** |
-| **IO** | 25 | 125 | 20.00% |
+| **LUT** | 408 | 17,600 | 2.32% |
+| **LUTRAM** | 33 | 6,000 | 0.55% |
+| **FF** | 924 | 35,200 | 2.63% |
+| **BRAM** | 0.50 | 60 | 0.83% |
+| **DSP** | **5** | **80** | **6.25%** |
+| **IO** | 24 | 100 | 24.00% |
 | **BUFG** | 3 | 32 | 9.38% |
-| **MMCM** | 1 | 4 | 25.00% |
+| **MMCM** | 1 | 2 | 50.00% |
+
+The screenshot below is from the earlier `xc7z020clg400-1` build with a differential clock input.
 
 ![Final Resource Usage](docs/Final_resource_usage.png)
 
@@ -63,7 +67,7 @@ The FIR processing core utilizes a **5x time-division folding architecture**, ex
 ```text
 01_folded_fir/
 ├── constraints/
-│   └── range_detector.xdc                   # Timing constraints (250 MHz clock definition & CDC false paths)
+│   └── range_detector.xdc                   # Pin assignments & I/O standards for xc7z010clg400-1
 ├── docs/
 │   ├── Final_resource_usage.png             # Post-implementation resource utilization table
 │   └── fir_filter_waveform_verification.png # Vivado behavioral simulation waveform capture
@@ -77,10 +81,10 @@ The FIR processing core utilizes a **5x time-division folding architecture**, ex
 │   └── adc_fifo/                            # Asynchronous CDC FIFO IP XCI
 ├── sim/
 │   ├── rtl_golden_ref_vector.vhd            # Golden reference test vector package for simulation
-│   └── tb_range_detector.vhd                # Simulation environment with differential clock stimulus
+│   └── tb_range_detector.vhd                # Simulation environment with single-ended clock stimulus
 ├── scripts/
-│   ├── fir_script.tcl                       # Project generation TCL script with IP & constraint auto-discovery
-│   └── runme.bat                            # One-click Windows batch installer
+│   ├── fir_script.tcl                       # Project, synthesis, implementation & bitstream build script
+│   └── runme.bat                            # One-click Windows build launcher
 └── README.md                                # Hardware specification reference
 ```
 
@@ -88,6 +92,8 @@ The FIR processing core utilizes a **5x time-division folding architecture**, ex
 
 ## Build & Simulation Instructions
 
-1. Run `scripts/runme.bat` to launch project generation.
-2. The script automatically imports `.xci` IP cores, VHDL sources, and constraints from `constraints/`.
-3. Run simulation on `tb_range_detector` to verify ADC sample processing through `adc_fifo` into the 5x folded FIR core against `rtl_golden_ref_vector`.
+1. Run `scripts/runme.bat` (or `vivado -mode batch -source scripts/fir_script.tcl`) to build the design for `xc7z010clg400-1`.
+2. The script imports the `.xci` IP cores, VHDL sources, and constraints from `constraints/`, creates `project/folded_fir_proj.xpr`, and then runs synthesis, implementation and bitstream generation with the Vivado default strategies.
+3. After implementation it writes timing and utilization reports to `project/reports/` and stops with an error if WNS or WHS is negative. The bitstream is in `project/folded_fir_proj.runs/impl_1/`.
+4. To create the project without building it, pass `proj_only`: `vivado -mode batch -source scripts/fir_script.tcl -tclargs proj_only`.
+5. Run simulation on `tb_range_detector` to verify ADC sample processing through `adc_fifo` into the 5x folded FIR core against `rtl_golden_ref_vector`.

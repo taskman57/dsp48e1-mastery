@@ -5,7 +5,8 @@ REM Set directory context to the location of this batch script
 set SCRIPT_DIR=%~dp0
 
 echo ==============================================================================
-echo Building Vivado Project using fir_script.tcl...
+echo Building Vivado project, synthesis, implementation and bitstream using fir_script.tcl...
+echo Pass proj_only as the first argument to create the project without building it.
 echo ==============================================================================
 
 call settings64.bat
@@ -16,13 +17,13 @@ pause
 
 if %ERRORLEVEL% NEQ 0 (
     echo.
-    echo [ERROR] Vivado project generation failed. Check vivado_build.log for details.
+    echo [ERROR] Vivado build failed. Check fir_script.log for details.
     pause
     exit /b %ERRORLEVEL%
 )
 
 echo.
-echo [SUCCESS] Project created successfully!
+echo [SUCCESS] Build finished. Reports are in ..\project\reports\
 echo.
 
 set /p OPEN_GUI="Do you want to open the project in Vivado GUI now? (Y/N): "

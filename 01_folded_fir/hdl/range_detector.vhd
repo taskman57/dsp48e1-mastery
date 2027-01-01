@@ -12,8 +12,7 @@ use ieee.std_logic_textio.all;
 
 entity range_detector is
     Port (
-        clk_p           : in std_logic;
-        clk_n           : in std_logic;
+        clk_i           : in std_logic;
         rst_i           : in std_logic;
         adc_clk_i       : in std_logic;
         adc_vld_i       : in std_logic;
@@ -69,8 +68,7 @@ begin
         reset           => '0',
         locked          => clk_lck_s,
         -- Clock in ports
-        clk_in1_p       => clk_p,
-        clk_in1_n       => clk_n
+        clk_in1         => clk_i
     );
 
     ----    reset synchronizers

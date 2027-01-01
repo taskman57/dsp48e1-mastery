@@ -13,9 +13,8 @@ end tb_range_detector;
 architecture sim of tb_range_detector is
 
     -- inputs
-    signal clk_p            : std_logic:='1';
-    signal clk_n            : std_logic:='0';
-    signal rst_i            : std_logic:='1';
+    signal clk_i            : std_logic:='1';
+    signal rst_i           : std_logic:='1';
     signal adc_clk_i        : std_logic:='0';
     signal adc_vld_i        : std_logic:='0';
     signal adc_amp_i        : std_logic_vector(ADC_BIT_RES_C-1 downto 0):=(others => '0');
@@ -34,8 +33,7 @@ begin
 
     dut: entity work.range_detector
     port map(
-        clk_p       => clk_p,
-        clk_n       => clk_n,
+        clk_i       => clk_i,
         rst_i       => rst_i,
         adc_clk_i   => adc_clk_i,
         adc_vld_i   => adc_vld_i,
@@ -49,15 +47,14 @@ begin
 
     clk_stim: process
     begin
-        clk_p <= not clk_p;
+        clk_i <= not clk_i;
         wait for clk_per_c/2;
-        clk_n <= clk_p;
     end process;
 
     rst_stim:
         rst_i <= '0' after 5.1*clk_per_c;
 
-    adc_clk_i <= clk_p;
+    adc_clk_i <= clk_i;
 
     adc_data_stim: process(adc_clk_i)
         variable stu_dly_v  : integer range 0 to 100-1:=0;
