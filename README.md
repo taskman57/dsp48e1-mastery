@@ -13,7 +13,7 @@ dsp48e1-mastery/
 ├── 01_folded_fir/                 # 50-tap 5x time-division folded symmetric FIR engine
 │   ├── constraints/               # Timing and physical placement constraints (.xdc)
 │   ├── docs/                      # Architecture diagrams & timing/simulation snapshots
-│   ├── hdl/                       # VHDL RTL sources (dsp_pkg, DSP_wrapper, fir_impl, range_detector)
+│   ├── hdl/                       # VHDL RTL sources (dsp_pkg, dsp_wrapper, fir_impl, range_detector)
 │   ├── ipcores/                   # AMD/Xilinx IP core XCI definitions (clk_dsp, adc_fifo)
 │   ├── sim/                       # Testbenches, golden ref vectors & verification scripts
 │   ├── scripts/                   # Automated build & setup scripts (fir_script.tcl, runme.bat)

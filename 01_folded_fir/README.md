@@ -69,7 +69,7 @@ The FIR processing core utilizes a **5x time-division folding architecture**, ex
 │   └── fir_filter_waveform_verification.png # Vivado behavioral simulation waveform capture
 ├── hdl/
 │   ├── dsp_pkg.vhd                          # Design constants, types, coefficients, and conv_round()
-│   ├── DSP_wrapper.vhd                      # DSP48E1 wrapper (AREG/BREG/PREG pipeline control)
+│   ├── dsp_wrapper.vhd                      # DSP48E1 wrapper (AREG/BREG/PREG pipeline control)
 │   ├── fir_impl.vhd                         # 5x time-division folded 5-DSP slice cascade engine
 │   └── range_detector.vhd                   # Top-level CDC wrapper, IP instances, and thresholding
 ├── ipcores/
