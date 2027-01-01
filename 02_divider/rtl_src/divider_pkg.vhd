@@ -16,6 +16,7 @@ package divider_pkg is
     -- This function rounds fix-point numbers to even(convergent rounding)
     function conv_round(a: in std_logic_vector; frc_len: in integer) return std_logic_vector;
     function to_hex(slv : std_logic_vector) return string;
+    function magnitude(a:in signed) return std_logic_vector;
 
 end package divider_pkg;
 
@@ -80,6 +81,17 @@ package body divider_pkg is
             end case;
         end loop;
         return r;
+    end function;
+
+    function magnitude(a:in signed) return std_logic_vector is
+        variable ret_v : std_logic_vector(a'length-1 downto 0);
+    begin
+        if a(a'length-1) = '1' then -- negative
+            ret_v  := std_logic_vector(unsigned(not a) + 1);
+        else
+            ret_v  := std_logic_vector(a);
+        end if;
+        return ret_v;
     end function;
 
 end package body divider_pkg;

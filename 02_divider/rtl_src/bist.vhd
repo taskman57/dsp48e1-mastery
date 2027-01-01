@@ -44,23 +44,23 @@ architecture rtl of bist is
     signal load_ena_s       : std_logic;
     signal num_vld_s        : std_logic;
     signal num_s            : std_logic_vector(63 downto 0);
-    signal num_reg_s        : std_logic_vector(wn-1 downto 0);
+    signal num_reg_s        : signed(wn-1 downto 0);      -- PRNG bits read as two's complement: about half of the operands are negative
 
     ---- denumerator pseudo random generator
     signal den_seed_s       : std_logic_vector(63 downto 0);
     signal den_vld_s        : std_logic;
     signal den_s            : std_logic_vector(63 downto 0);
-    signal den_reg_s        : std_logic_vector(wd-1 downto 0);
+    signal den_reg_s        : signed(wd-1 downto 0);
 
     ---- divider signals
     signal div_ena_s        : std_logic;
     signal div_busy_s       : std_logic;
     signal cont_div_s       : std_logic;
-    signal rem_s            : std_logic_vector(wd-1 downto 0);
-    signal quot_s           : std_logic_vector(wn+frc-1 downto 0);
+    signal rem_s            : signed(wd-1 downto 0);
+    signal quot_s           : signed(wn+frc downto 0);    -- one extra bit for the sign
     signal err_s            : std_logic;
 
-    signal chk_sum_s        : std_logic_vector(wn+frc-1 downto 0) := (others => '0');
+    signal chk_sum_s        : std_logic_vector(wn+frc downto 0) := (others => '0');
 
     signal div_rdy_s       : std_logic;
     signal div_res_s        : std_logic;
@@ -72,29 +72,29 @@ architecture rtl of bist is
 
 
     function load_chk_comp(div0 : in boolean) return std_logic_vector is
-        variable chk_run_0100_v : std_logic_vector(wn+frc-1 downto 0);
-        variable chk_run_1000_v : std_logic_vector(wn+frc-1 downto 0);
-        variable dv0_run_0100_v : std_logic_vector(wn+frc-1 downto 0);
-        variable dv0_run_1000_v : std_logic_vector(wn+frc-1 downto 0);
-        variable ret : std_logic_vector(wn+frc-1 downto 0);
+        variable chk_run_0100_v : std_logic_vector(wn+frc downto 0);
+        variable chk_run_1000_v : std_logic_vector(wn+frc downto 0);
+        variable dv0_run_0100_v : std_logic_vector(wn+frc downto 0);
+        variable dv0_run_1000_v : std_logic_vector(wn+frc downto 0);
+        variable ret : std_logic_vector(wn+frc downto 0);
     begin
 
-        -- All values obtained from behavioral simulation
+        -- All values obtained from behavioral simulation (signed operands through signed_wrapper)
         if wn = 58 and wd = 46 and frc = 5 then
-            chk_run_0100_v := "100" & x"F96FFD3BF01D6B0";
-            chk_run_1000_v := "100" & x"08898D70516ECA0";
-            dv0_run_0100_v := "000" & x"612202E26391C0B";
-            dv0_run_1000_v := "011" & x"F7EFC342FF8A086";
+            chk_run_0100_v := x"48E2E19F90DFFA58";
+            chk_run_1000_v := x"61B138B57C331832";
+            dv0_run_0100_v := x"C631EDDD5DD7B5B1";
+            dv0_run_1000_v := x"8C81FC99ACB7E6AA";
         elsif wn = 32 and wd = 26 and frc = 3 then
-            chk_run_0100_v := "101" & x"1D839733";
-            chk_run_1000_v := "010" & x"90E1CE43";
-            dv0_run_0100_v := "101" & x"34240D1E";
-            dv0_run_1000_v := "110" & x"CAEBA7A5";
+            chk_run_0100_v := x"06C8CC57F";
+            chk_run_1000_v := x"7FD12B0B6";
+            dv0_run_0100_v := x"A092EB387";
+            dv0_run_1000_v := x"D98B0C64E";
         else                                        -- unspecified divider, must run behavioral simulation to obtain right values here!
-            chk_run_0100_v := std_logic_vector(to_unsigned(0, wn+frc));
-            chk_run_1000_v := std_logic_vector(to_unsigned(0, wn+frc));
-            dv0_run_0100_v := std_logic_vector(to_unsigned(0, wn+frc));
-            dv0_run_1000_v := std_logic_vector(to_unsigned(0, wn+frc));
+            chk_run_0100_v := std_logic_vector(to_unsigned(0, wn+frc+1));
+            chk_run_1000_v := std_logic_vector(to_unsigned(0, wn+frc+1));
+            dv0_run_0100_v := std_logic_vector(to_unsigned(0, wn+frc+1));
+            dv0_run_1000_v := std_logic_vector(to_unsigned(0, wn+frc+1));
         end if;
 
         if div_by_0_g then
@@ -175,86 +175,38 @@ begin
             prng_o     => den_s
         );
 
-    fabric_bist:
-    if div_test_g = 0 generate
-    dut : entity work.div_seq_nonrestoring
-        generic map (
-            wn      => wn,
-            wd      => wd,
-            frc     => frc
-        )
-        port map (
-        
-            clk_i   => dsp_clk_s,
-            rst_i   => dsp_rst_s,
-            ena_i   => div_ena_s,
-            num_i   => num_reg_s,
-            den_i   => den_reg_s,
-            busy_o  => div_busy_s,
-            rdy_o   => div_rdy_s,
-            rem_o   => rem_s,
-            quot_o  => quot_s,
-            err_o   => err_s
-        );
-    end generate;
-
-    DSP_half_reg_bist:
-    if div_test_g = 1 generate
-    dut : entity work.dsp_nr_step
-        generic map (
-            wn      => wn,
-            wd      => wd,
-            frc     => frc
-        )
-        port map (
-        
-            clk_i   => dsp_clk_s,
-            rst_i   => dsp_rst_s,
-            ena_i   => div_ena_s,
-            num_i   => num_reg_s,
-            den_i   => den_reg_s,
-            busy_o  => div_busy_s,
-            rdy_o   => div_rdy_s,
-            rem_o   => rem_s,
-            quot_o  => quot_s,
-            err_o   => err_s
-        );
-    end generate;
-
-    DSP_full_reg_bist:
-    if div_test_g = 2 generate
-    dut : entity work.dsp_nr_step_l2
-        generic map (
-            wn      => wn,
-            wd      => wd,
-            frc     => frc
-        )
-        port map (
-        
-            clk_i   => dsp_clk_s,
-            rst_i   => dsp_rst_s,
-            ena_i   => div_ena_s,
-            num_i   => num_reg_s,
-            den_i   => den_reg_s,
-            busy_o  => div_busy_s,
-            rdy_o   => div_rdy_s,
-            rem_o   => rem_s,
-            quot_o  => quot_s,
-            err_o   => err_s
-        );
-    end generate;
 
     low_to_fast_reg_p: process(dsp_clk_s)
     begin
         if rising_edge(dsp_clk_s) then
-            num_reg_s   <= num_s(wn-1 downto 0);
+            num_reg_s   <= signed(num_s(wn-1 downto 0));
             if (div_no_s = 10 or div_no_s = 30) and div_by_0_g then     -- Calculate new checksum if changing these numbers!
                 den_reg_s   <= (others => '0');
             else
-                den_reg_s   <= den_s(wd-1 downto 0);
+                den_reg_s   <= signed(den_s(wd-1 downto 0));
             end if;
         end if;
     end process;
+
+    dut : entity work.signed_wrapper
+        generic map (
+            wn      => wn,
+            wd      => wd,
+            frc     => frc,
+            blk_g   => div_test_g
+        )
+        port map (
+            clk_i   => dsp_clk_s,
+            rst_i   => dsp_rst_s,
+            ena_i   => div_ena_s,
+            num_i   => num_reg_s,
+            den_i   => den_reg_s,
+            busy_o  => div_busy_s,
+            rdy_o   => div_rdy_s,
+            rem_o   => rem_s,
+            quot_o  => quot_s,
+            err_o   => err_s
+        );
 
     div_res_extend_inst: entity work.xpm_pulse_wrapper
     port map(
@@ -345,8 +297,8 @@ begin
                 elsif div_res_s = '1' then
                     -- Rotate left by 1 bit and XOR all divider outputs into the signature
                     chk_sum_s   <= (chk_sum_s(chk_sum_s'left-1 downto 0) & chk_sum_s(chk_sum_s'left)) 
-                                  xor quot_s 
-                                  xor std_logic_vector(resize(unsigned(rem_s), chk_sum_s'length))
+                                  xor std_logic_vector(quot_s)
+                                  xor std_logic_vector(resize(rem_s, chk_sum_s'length))
                                   xor (chk_sum_s'left downto 1 => '0') & err_res_s;                              
                 elsif div_done_s = '1' then
                     bist_done_o <= '1';
